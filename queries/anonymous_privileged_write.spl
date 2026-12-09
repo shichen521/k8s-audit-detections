@@ -1,0 +1,1 @@
+user.username="system:anonymous" (verb IN ("create", "patch", "update", "delete", "deletecollection")) (objectRef.resource IN ("pods", "deployments", "daemonsets", "statefulsets", "secrets", "configmaps", "roles", "rolebindings", "clusterroles", "clusterrolebindings")) NOT (verb="create" objectRef.resource="events")
