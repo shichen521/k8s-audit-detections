@@ -1,0 +1,50 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # 1) Keep everything from the anonymous user (impersonation attempts are
+  #    recorded here with the impersonatedUser field).
+  - level: Metadata
+    users:
+      - "system:anonymous"
+
+  # 2) Capture request details for writes to sensitive resources, so the
+  #    anonymous-privileged-write rule can match objectRef.resource/verb.
+  - level: RequestResponse
+    verbs:
+      - create
+      - patch
+      - update
+      - delete
+      - deletecollection
+    resources:
+      - group: "*"
+        resources:
+          - pods
+          - secrets
+          - configmaps
+          - serviceaccounts
+          - roles
+          - rolebindings
+          - clusterroles
+          - clusterrolebindings
+
+  # 3) Node proxy access (kubectl get --raw .../nodes/<node>/proxy/...).
+  #    objectRef.subresource=proxy is only recorded when the subresource is
+  #    included in this policy.
+  - level: RequestResponse
+    resources:
+      - group: ""
+        resources:
+          - nodes/proxy
+
+  # 4) Fallback: keep metadata for all other write operations so broad
+  #    reconnaissance that does not touch the lists above is still visible.
+  - level: Metadata
+    verbs:
+      - create
+      - patch
+      - update
+      - delete
+      - deletecollection
