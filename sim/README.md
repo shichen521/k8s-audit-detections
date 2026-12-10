@@ -30,3 +30,17 @@ python3 -m pytest sim -q
 ```
 
 The `events.jsonl` file is synthetic: one audit event per line, chosen to exercise each rule plus two non-matches. Add your own events to test a policy change before proposing it.
+
+## Diffing two policies
+
+`audit_policy_diff.py` reads the same event log against an old and a new policy
+and prints, per event, the old level/rule and the new one:
+
+```bash
+python3 sim/audit_policy_diff.py --old audit-policy-v1.yaml --new audit-policy.yaml --events sim/events.jsonl
+```
+
+With `--fail-on-change` the command exits non-zero when any event changes level
+or matching rule, so a policy edit can be gated in CI. A reordering that keeps
+every level but moves events between rules still counts as a change: the rule
+index is part of the output.
