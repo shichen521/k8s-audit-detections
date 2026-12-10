@@ -47,4 +47,8 @@ sigma convert -t splunk --without-pipeline <rule.yml>
 - Rule conversion is mechanical. Field availability differs between Kubernetes versions (e.g. `impersonatedUser` is present only on requests that actually attempt impersonation), so validate against your own audit log before enabling alerts.
 - The Sigma rules are under review upstream; behavior may change if maintainers request adjustments.
 
+## Validation harness
+
+`sim/` contains a small dependency-light simulator for the audit policy (`python3 sim/audit_policy_sim.py --policy audit-policy.yaml --events sim/events.jsonl`). It reproduces first-match-wins, shows which rule audited each sample event, and pins the policy's behaviour in `pytest` tests (`python3 -m pytest sim -q`, 8 tests). It does not emulate the apiserver; see `sim/README.md` for what it does and does not cover.
+
 License: MIT (this repo's glue). Upstream Sigma rule content stays under its own license in SigmaHQ.
