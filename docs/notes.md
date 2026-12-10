@@ -23,3 +23,5 @@ The SPL emitted by `sigma convert --without-pipeline` assumes those dotted names
 - `sigma check --fail-on-error --fail-on-issues` on all three rule files: **0 errors, 0 condition errors, 0 issues**.
 - `sigma convert -t splunk --without-pipeline` succeeded for all three; output committed under `queries/`.
 - Tested against a real cluster? **No.** The rules and the policy were validated statically only (sigma-cli 4.1.2 / sigma 0.21.0 validators). Deploy to a staging cluster and replay audit events before production alerts.
+
+- 模拟器：`sim/audit_policy_sim.py` 复现 first-match-wins；`python -m pytest sim -q` 8/8。注意：`pods` 条目会保守匹配 `pods/exec`（提高可见性），测试已固定该行为。
