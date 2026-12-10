@@ -20,3 +20,16 @@ Rules are evaluated top-down and the first match wins, so the anonymous rule
 stay at `Metadata` and the fuzzer reports that as a deliberate advisory, not a
 gap. `sim/audit_policy_fuzz.py` exits non-zero (with `--fail-on-gap`) only when a
 write to secrets/roles/rolebindings is invisible.
+
+## v1.0.1 additions (cookbook + `omitStages` semantics)
+
+| # | Event | Matching rule | Level | Why it matters |
+|---|-------|---------------|-------|----------------|
+| 9 | `create secret` under the cookbook secrets rule | secrets rule | RequestResponse | full request/response body captured for sensitive writes |
+| 10 | `list pods` under the cookbook kube-system exclusion | none (invisible) | invisible | high-volume system reads are dropped before the broad rules see them |
+| 11 | `create pods/exec` with **rule-level** `omitStages: [RequestReceived]` | matched rule | `OMITTED` at RequestReceived, `Request` at ResponseComplete | per-rule `omitStages` is honored; regression test `test_rule_level_omit_stages_drops_matching_stage` |
+
+The cookbook validation used four synthetic events and `sim/audit_policy_sim.py`;
+the simulator's suite is now 22 tests. The `omitStages` field is read from the
+matched rule (Kubernetes audit policy semantics), falling back to the policy-level
+list when present.
