@@ -108,3 +108,23 @@ def test_request_received_stage_is_omitted_by_simulate(tmp_path):
     results = simulate(policy, events)
     assert results[0]["level"] == "OMITTED"
     assert results[1]["level"] == "Metadata"
+
+
+def test_rule_level_omit_stages_drops_matching_stage(tmp_path):
+    from audit_policy_sim import simulate
+
+    policy = tmp_path / "policy.yaml"
+    policy.write_text(
+        "apiVersion: audit.k8s.io/v1\nkind: Policy\n"
+        "rules:\n  - level: Request\n    omitStages: [RequestReceived]\n    verbs: [create]\n",
+        encoding="utf-8",
+    )
+    events = tmp_path / "events.jsonl"
+    events.write_text(
+        json.dumps({"stage": "RequestReceived", "verb": "create", "user": {"username": "dev"}}) + "\n"
+        + json.dumps({"stage": "ResponseComplete", "verb": "create", "user": {"username": "dev"}}) + "\n",
+        encoding="utf-8",
+    )
+    results = simulate(policy, events)
+    assert results[0]["level"] == "OMITTED", "rule-level omitStages must drop the stage"
+    assert results[1]["level"] == "Request"
