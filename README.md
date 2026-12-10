@@ -49,6 +49,6 @@ sigma convert -t splunk --without-pipeline <rule.yml>
 
 ## Validation harness
 
-`sim/` contains a small dependency-light simulator for the audit policy (`python3 sim/audit_policy_sim.py --policy audit-policy.yaml --events sim/events.jsonl`). It reproduces first-match-wins, shows which rule audited each sample event, and pins the policy's behaviour in `pytest` tests (`python3 -m pytest sim -q`, 8 tests). It does not emulate the apiserver; see `sim/README.md` for what it does and does not cover.
+`sim/` contains a small dependency-light simulator for the audit policy (`python3 sim/audit_policy_sim.py --policy audit-policy.yaml --events sim/events.jsonl`). It reproduces first-match-wins, shows which rule audited each sample event, and pins the policy's behaviour in `pytest` tests (`python3 -m pytest sim -q`, 11 tests). It does not emulate the apiserver; see `sim/README.md` for what it does and does not cover.
 
 License: MIT (this repo's glue). Upstream Sigma rule content stays under its own license in SigmaHQ.
