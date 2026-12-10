@@ -15,8 +15,8 @@ Audit policy mistakes are silent: rules are evaluated top-down, the first match 
 
 ## What it does not implement
 
-- `omitStages` (stages do not participate in rule matching) and stage filtering;
-- `resourceNames`, `requestURI` regex matching, and field validation against a real Event schema;
+- stage *semantics* beyond `omitStages`: stages do not participate in rule matching, and `simulate()` only filters events whose `stage` is listed in `omitStages`;
+- `requestURI` regex matching and field validation against a real Event schema; `resourceNames` are supported per resource entry;
 - admission, RBAC authorisation, or anything that would prove the policy is *sufficient* for a real cluster.
 
 Subresource matching is intentionally conservative: a policy entry without a subresource (for example `pods`) also matches requests that carry one (`pods/exec`). That raises an event's audit level rather than hiding it; the test suite pins this behaviour so it cannot change silently.
