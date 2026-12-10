@@ -70,3 +70,4 @@ Field names (`user.username`, `objectRef.resource`, `impersonatedUser.username`)
 - The simulator reproduces policy semantics (first match, `omitStages`, resource/subresource matching); it does not emulate the apiserver and does not prove end-to-end audit delivery.
 
 License: MIT (this repo's glue). Upstream Sigma rule content stays under its own license in SigmaHQ.
+- [\docs/review-checklist.md\](docs/review-checklist.md) — pre-flight checklist for reviewing an audit policy before rollout.
