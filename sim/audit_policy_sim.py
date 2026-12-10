@@ -83,6 +83,12 @@ def _match_non_resource_urls(policy_urls, event):
     return False
 
 
+def _match_resourceNames(names, event):
+    if not names:
+        return True
+    return (event.get("objectRef") or {}).get("name") in names
+
+
 def _rule_matches(rule, event):
     user = (event.get("user") or {}).get("username", "")
     groups = (event.get("user") or {}).get("groups") or []
@@ -95,8 +101,31 @@ def _rule_matches(rule, event):
             return False
     if "verbs" in rule and not _match_list(rule.get("verbs"), event.get("verb")):
         return False
-    if "resources" in rule and not _match_resources(rule["resources"], event):
-        return False
+    if "resources" in rule:
+        if not _match_resources(rule["resources"], event):
+            return False
+        # resourceNames only restrict entries that declare it; entries without
+        # it keep matching every name.
+        named = [entry for entry in rule["resources"] if entry.get("resourceNames")]
+        if named:
+            object_ref = event.get("objectRef") or {}
+            event_resource = object_ref.get("resource")
+            event_subresource = object_ref.get("subresource")
+            event_group = object_ref.get("apiGroup", "")
+            ok = False
+            for entry in named:
+                if not _match_group(entry.get("group"), event_group):
+                    continue
+                if not any(
+                    _match_resource_item(name, event_resource, event_subresource)
+                    for name in entry.get("resources") or []
+                ):
+                    continue
+                if _match_resourceNames(entry["resourceNames"], event):
+                    ok = True
+                    break
+            if not ok:
+                return False
     if "namespaces" in rule and not _match_list(rule.get("namespaces"), object_ref.get("namespace")):
         return False
     if "nonResourceURLs" in rule and not _match_non_resource_urls(rule["nonResourceURLs"], event):
@@ -114,11 +143,27 @@ def level_for_event(policy, event):
 
 def simulate(policy_path, events_path):
     policy = yaml.safe_load(Path(policy_path).read_text(encoding="utf-8"))
+    omit_stages = set(policy.get("omitStages") or [])
     results = []
     for line_number, line in enumerate(Path(events_path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         event = json.loads(line)
+        if event.get("stage") in omit_stages:
+            results.append(
+                {
+                    "line": line_number,
+                    "stage": event.get("stage"),
+                    "user": (event.get("user") or {}).get("username"),
+                    "verb": event.get("verb"),
+                    "resource": (event.get("objectRef") or {}).get("resource"),
+                    "subresource": (event.get("objectRef") or {}).get("subresource"),
+                    "namespace": (event.get("objectRef") or {}).get("namespace"),
+                    "level": "OMITTED",
+                    "rule_index": None,
+                }
+            )
+            continue
         level, rule_index = level_for_event(policy, event)
         results.append(
             {
