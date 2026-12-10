@@ -44,3 +44,22 @@ With `--fail-on-change` the command exits non-zero when any event changes level
 or matching rule, so a policy edit can be gated in CI. A reordering that keeps
 every level but moves events between rules still counts as a change: the rule
 index is part of the output.
+
+## Randomized coverage check
+
+`audit_policy_fuzz.py` generates a deterministic stream of synthetic events and
+reports the two silent failure modes:
+
+- **invisible events** — they match no rule, so they are never audited;
+- **weak coverage** — writes to sensitive resources (secrets, roles,
+  rolebindings) that are recorded below `RequestResponse`, so the object body is
+  missing even though the request is visible.
+
+```bash
+python3 sim/audit_policy_fuzz.py --policy audit-policy.yaml --n 3000 --seed 7
+```
+
+`--fail-on-gap` exits non-zero when a *sensitive write* is invisible (the case
+the policy must never allow). With this policy, anonymous writes are deliberately
+recorded at `Metadata` by rule 0, and plain reads outside the sensitive list stay
+unaudited to keep volume down — both show up as advisories, not gaps.
