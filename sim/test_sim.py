@@ -52,3 +52,59 @@ def test_delete_on_rbac_resource_is_captured():
 def test_pod_exec_matches_the_pods_entry_conservatively():
     level, rule = level_for_event(POLICY, EVENTS[7])
     assert (level, rule) == ("RequestResponse", 1), "policy 'pods' entry intentionally matches pods/exec"
+
+
+def test_resource_names_only_match_the_named_object():
+    policy = {
+        "rules": [
+            {
+                "level": "RequestResponse",
+                "verbs": ["get"],
+                "resources": [
+                    {"group": "", "resources": ["secrets"], "resourceNames": ["admin-token"]}
+                ],
+            }
+        ]
+    }
+    named = {
+        "verb": "get",
+        "user": {"username": "dev"},
+        "objectRef": {"resource": "secrets", "name": "admin-token"},
+    }
+    other = {
+        "verb": "get",
+        "user": {"username": "dev"},
+        "objectRef": {"resource": "secrets", "name": "app-token"},
+    }
+    assert level_for_event(policy, named) == ("RequestResponse", 0)
+    assert level_for_event(policy, other) == (None, None)
+
+
+def test_wildcard_resource_entry_matches_any_resource():
+    policy = {"rules": [{"level": "Metadata", "verbs": ["create"], "resources": [{"group": "*", "resources": ["*"]}]}]}
+    event = {
+        "verb": "create",
+        "user": {"username": "dev"},
+        "objectRef": {"resource": "deployments", "apiGroup": "apps"},
+    }
+    assert level_for_event(policy, event) == ("Metadata", 0)
+
+
+def test_request_received_stage_is_omitted_by_simulate(tmp_path):
+    from audit_policy_sim import simulate
+
+    policy = tmp_path / "policy.yaml"
+    policy.write_text(
+        "apiVersion: audit.k8s.io/v1\nkind: Policy\nomitStages: [RequestReceived]\n"
+        "rules:\n  - level: Metadata\n    verbs: [get]\n",
+        encoding="utf-8",
+    )
+    events = tmp_path / "events.jsonl"
+    events.write_text(
+        json.dumps({"stage": "RequestReceived", "verb": "get", "user": {"username": "dev"}}) + "\n"
+        + json.dumps({"stage": "ResponseComplete", "verb": "get", "user": {"username": "dev"}}) + "\n",
+        encoding="utf-8",
+    )
+    results = simulate(policy, events)
+    assert results[0]["level"] == "OMITTED"
+    assert results[1]["level"] == "Metadata"
