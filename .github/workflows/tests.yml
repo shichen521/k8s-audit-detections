@@ -10,6 +10,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install pytest
+      - run: pip install pytest pyyaml
       - run: python -m pytest sim -q
       - run: python sim/audit_policy_fuzz.py --policy audit-policy.yaml --n 100 --fail-on-gap
