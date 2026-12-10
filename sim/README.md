@@ -1,0 +1,32 @@
+# audit policy simulator
+
+`audit_policy_sim.py` answers one narrow question: **for a given audit event, which policy rule matches first and at what level?** It is a review aid for `../audit-policy.yaml`, not a substitute for the apiserver evaluator.
+
+## Why
+
+Audit policy mistakes are silent: rules are evaluated top-down, the first match wins, and an event that matches nothing is not audited at all. This harness makes those three behaviours visible in a test suite, so changes to the policy are reviewed against events instead of intuition.
+
+## What it implements
+
+- rule order and first-match-wins semantics;
+- `users`, `userGroups`, `verbs`, `resources` (`group/resource[/subresource]`), `namespaces`, and literal or `prefix*` `nonResourceURLs`;
+- `*` wildcards for users, verbs, groups, resources and URLs;
+- an event that matches no rule resolves to `None` (not audited).
+
+## What it does not implement
+
+- `omitStages` (stages do not participate in rule matching) and stage filtering;
+- `resourceNames`, `requestURI` regex matching, and field validation against a real Event schema;
+- admission, RBAC authorisation, or anything that would prove the policy is *sufficient* for a real cluster.
+
+Subresource matching is intentionally conservative: a policy entry without a subresource (for example `pods`) also matches requests that carry one (`pods/exec`). That raises an event's audit level rather than hiding it; the test suite pins this behaviour so it cannot change silently.
+
+## Usage
+
+```bash
+python3 -m pip install pyyaml pytest
+python3 sim/audit_policy_sim.py --policy audit-policy.yaml --events sim/events.jsonl
+python3 -m pytest sim -q
+```
+
+The `events.jsonl` file is synthetic: one audit event per line, chosen to exercise each rule plus two non-matches. Add your own events to test a policy change before proposing it.
