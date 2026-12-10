@@ -70,3 +70,20 @@ with the simulator before relying on it.
 Run `python sim/audit_policy_sim.py --policy audit-policy.yaml --events sim/events.jsonl`
 after any edit; the simulator reports `rule`, `level`, and whether the request
 body was kept.
+
+## Validation record (2026-12-10)
+
+The three recipes were merged into one policy and run against four synthetic
+events with `sim/audit_policy_sim.py`:
+
+| event | matched rule | level |
+|---|---|---|
+| service account reads `secrets` in `app` | recipe 1 | `RequestResponse` |
+| kube-system service account lists pods | exclusion | `None` |
+| admin execs into a pod (`objectRef.resource: pods`, `subresource: exec`) | recipe 3 | `Request` |
+| developer gets a pod | recipe 2 (broad metadata) | `Metadata` |
+
+Note the event shape: the API server reports exec as resource `pods` plus
+subresource `exec`; the simulator concatenates them to `pods/exec` for matching.
+An event written as `resource: pods/exec` with no subresource becomes
+`pods/exec/exec` and will not match.
