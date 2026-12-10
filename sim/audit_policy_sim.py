@@ -133,38 +133,34 @@ def _rule_matches(rule, event):
     return True
 
 
-def level_for_event(policy, event):
-    """Return (level, rule_index) for one event. level is None when no rule matches."""
+def match_for_event(policy, event):
+    """Return (level, rule_index, rule) for one event. level is None when no rule matches."""
     for index, rule in enumerate(policy.get("rules") or []):
         if _rule_matches(rule, event):
-            return rule.get("level"), index
-    return None, None
+            return rule.get("level"), index, rule
+    return None, None, None
+
+
+def level_for_event(policy, event):
+    """Return (level, rule_index) for one event. level is None when no rule matches."""
+    level, index, _rule = match_for_event(policy, event)
+    return level, index
 
 
 def simulate(policy_path, events_path):
     policy = yaml.safe_load(Path(policy_path).read_text(encoding="utf-8"))
-    omit_stages = set(policy.get("omitStages") or [])
+    policy_omit = set(policy.get("omitStages") or [])
     results = []
     for line_number, line in enumerate(Path(events_path).read_text(encoding="utf-8").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         event = json.loads(line)
-        if event.get("stage") in omit_stages:
-            results.append(
-                {
-                    "line": line_number,
-                    "stage": event.get("stage"),
-                    "user": (event.get("user") or {}).get("username"),
-                    "verb": event.get("verb"),
-                    "resource": (event.get("objectRef") or {}).get("resource"),
-                    "subresource": (event.get("objectRef") or {}).get("subresource"),
-                    "namespace": (event.get("objectRef") or {}).get("namespace"),
-                    "level": "OMITTED",
-                    "rule_index": None,
-                }
-            )
-            continue
-        level, rule_index = level_for_event(policy, event)
+        level, rule_index, matched_rule = match_for_event(policy, event)
+        # omitStages is declared per rule (and optionally at the policy level);
+        # a stage listed by the matched rule is dropped from the log entirely.
+        omit_stages = policy_omit | set((matched_rule or {}).get("omitStages") or [])
+        if level is not None and event.get("stage") in omit_stages:
+            level = "OMITTED"
         results.append(
             {
                 "line": line_number,
